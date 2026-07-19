@@ -17,9 +17,12 @@ import config
 
 
 def rgb(r, g, b):
-    # Standard RGB565. framebuf.RGB565 handles byte order for the ST7789 --
-    # do NOT swap bytes here (that double-swaps and dims colors to near-black).
-    return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
+    # framebuf stores RGB565 little-endian but the ST7789 reads big-endian, so
+    # each pixel's two bytes swap in transit and colours scramble. Pack standard
+    # RGB565 then swap the bytes here so the pipeline swaps them back to correct.
+    # NOT the locked init path -- pure colour math.
+    v = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
+    return ((v & 0xFF) << 8) | (v >> 8)
 
 
 BLACK = rgb(0, 0, 0)
