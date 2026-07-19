@@ -1,0 +1,9 @@
+# Claude Code local settings (personal)
+.claude/
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
