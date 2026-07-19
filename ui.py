@@ -31,16 +31,17 @@ def _bars(rssi):
 
 
 class UI:
-    def __init__(self, display, state, store):
+    def __init__(self, display, state, store, inputs):
         self.d = display
         self.st = state
         self.store = store
+        self.inp = inputs
         self.screen = HOME
         self.home_sel = 0
         self.sel = 0            # cursor in scan list
         self.top = 0           # scroll offset
-        self.paused = False
-        self.frozen = None     # snapshot while paused
+        self.frozen = None     # snapshot captured on btnB release
+        self.b_prev = False    # btnB held state last frame (for release edge)
         self.peak = -200       # locator peak rssi
         self.prev = None       # locator previous rssi (for trend)
 
@@ -68,7 +69,6 @@ class UI:
             self.st.scanning = True
             self.sel = 0
             self.top = 0
-            self.paused = False
             self.frozen = None
             self.screen = SCAN
 
@@ -94,9 +94,6 @@ class UI:
             self.sel = min(max(0, len(rows) - 1), self.sel + 1)
             if self.sel >= self.top + self._max_rows():
                 self.top = self.sel - self._max_rows() + 1
-        elif name == "B":
-            self.paused = not self.paused
-            self.frozen = list(rows) if self.paused else None
         elif name == "ctrl":
             if rows and self.sel < len(rows):
                 dev = rows[self.sel]
@@ -115,9 +112,14 @@ class UI:
 
     # ---- data -----------------------------------------------------------
     def _rows(self):
-        if self.paused and self.frozen is not None:
-            return self.frozen
-        return self.store.sorted(self.st.mode) if self.st.mode else []
+        # Live while btnB is held (or before the first freeze); otherwise the
+        # snapshot captured when btnB was released -- a stable list to select
+        # from while the store keeps updating underneath for the locator.
+        if self.st.mode is None:
+            return []
+        if self.inp.held("B") or self.frozen is None:
+            return self.store.sorted(self.st.mode)
+        return self.frozen
 
     def _max_rows(self):
         return 7
@@ -149,6 +151,15 @@ class UI:
     def _footer(self, hint):
         self.d.text(hint, _cx(hint), H - 10, GREY)
 
+    def _legend(self, back=False, enter=False):
+        # Corner labels mapped to the physical buttons beside the panel:
+        # top-right (KeyA) = B(ack), bottom-right (KeyB) = E(nter).
+        a = self.st.theme.accent
+        if back:
+            self.d.text("B", W - 9, 3, a)
+        if enter:
+            self.d.text("E", W - 9, H - 10, a)
+
     def _render_home(self):
         d = self.d
         a = self.st.theme.accent
@@ -164,7 +175,8 @@ class UI:
             else:
                 d.rect(x, cy, cw, ch, GREY)
                 d.text(label, lx, cy + ch // 2 - 4, WHITE)
-        self._footer("B start   * settings")
+        self._footer("* = settings")
+        self._legend(enter=True)
 
     def _render_settings(self):
         d = self.d
@@ -186,21 +198,27 @@ class UI:
                 d.text(name, 10, ry, WHITE)
             d.fill_rect(160, ry - 2, 24, 12, col)
             d.rect(160, ry - 2, 24, 12, GREY)
-        self._footer("up/down change   A back")
+        self._footer("up/down = color")
+        self._legend(back=True)
 
     def _render_scan(self):
         d = self.d
         a = self.st.theme.accent
+        # Freeze a stable snapshot on the btnB release edge.
+        held = self.inp.held("B")
+        if self.b_prev and not held:
+            self.frozen = self.store.sorted(self.st.mode)
+        self.b_prev = held
         rows = self._rows()
         mode_label = "Wi" if self.st.mode == "wifi" else "Bt"
         title = "%s  %d found" % (mode_label, len(rows))
         d.text(title, 6, 3, a)
-        if self.paused:
-            d.text("PAUSE", W - 46, 3, a)
+        d.text("LIVE" if held else "HOLD", 150, 3, a)
         d.hline(0, 15, W, a)
         if not rows:
             d.text("scanning...", _cx("scanning..."), 60, GREY)
-            self._footer("A back")
+            self._footer("hold E = live")
+            self._legend(back=True, enter=True)
             return
         if self.sel >= len(rows):
             self.sel = len(rows) - 1
@@ -218,7 +236,8 @@ class UI:
             else:
                 d.text("%4d %s" % (dev.rssi, _bars(dev.rssi)), 4, ry, WHITE)
                 d.text(label, 82, ry, GREY)
-        self._footer("B pause  * focus  A back")
+        self._footer("hold E live   * focus")
+        self._legend(back=True, enter=True)
 
     def _render_locator(self):
         d = self.d
@@ -227,14 +246,14 @@ class UI:
         if dev is None:
             self._header("NO SIGNAL")
             d.text("target lost", _cx("target lost"), 60, GREY)
-            self._footer("A back")
+            self._legend(back=True)
             return
         rssi = dev.rssi
         if rssi > self.peak:
             self.peak = rssi
         name = dev.name if dev.name else dev.addr
-        if len(name) > 28:
-            name = name[:28]
+        if len(name) > 24:
+            name = name[:24]
         d.text(name, _cx(name), 3, a)
         d.hline(0, 15, W, a)
 
@@ -260,4 +279,5 @@ class UI:
         self.prev = rssi
         info = "peak %d   %s" % (self.peak, trend)
         d.text(info, _cx(info), 98, a)
-        self._footer("B reset peak   A back")
+        self._footer("E = reset peak")
+        self._legend(back=True, enter=True)

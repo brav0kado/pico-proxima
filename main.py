@@ -35,7 +35,7 @@ async def main():
     state = State()
     store = Store()
     inputs = Inputs()
-    ui = UI(display, state, store)
+    ui = UI(display, state, store, inputs)
     ui.render()
     _log("firstframe:ok")
 

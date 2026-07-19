@@ -1,9 +1,11 @@
 # Claude Code local settings (personal)
 .claude/
 
-# Python
+# Python / MicroPython
 __pycache__/
 *.pyc
+*.mpy
+.venv/
 
 # Device runtime artifacts
 boot.log
