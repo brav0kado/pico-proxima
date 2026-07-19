@@ -65,11 +65,14 @@ class LCD(framebuf.FrameBuffer):
             self._data(b)
 
     def _init_display(self):
-        # Reset with no delays, matching Waveshare's proven sequence -- this is
-        # what survives a genuine cold boot.
-        self.rst(1)
-        self.rst(0)
-        self.rst(1)
+        # Reset WITH datasheet delays. At a true cold boot the panel is still in
+        # its internal power-on-reset; a zero-delay reset pulse is microseconds
+        # long and commands issued immediately after are ignored, leaving the
+        # backlight lit but the image never latched. These settle times are
+        # mandatory for cold boot -- do not remove them again.
+        self.rst(1); time.sleep_ms(50)
+        self.rst(0); time.sleep_ms(50)
+        self.rst(1); time.sleep_ms(50)
 
         self._cmd(0x36); self._data(0x70)   # MADCTL: landscape
         self._cmd(0x3A); self._data(0x05)   # COLMOD: 16-bit/pixel
@@ -91,6 +94,7 @@ class LCD(framebuf.FrameBuffer):
                                            0x20, 0x23))
         self._cmd(0x21)   # inversion on (required for this panel)
         self._cmd(0x11)   # sleep out
+        time.sleep_ms(120)   # MUST settle before display on, else black at cold boot
         self._cmd(0x29)   # display on
 
     def show(self):
