@@ -43,11 +43,21 @@ async def main():
     store = Store()
     inputs = Inputs()
     ui = UI(display, store)
+
+    # Hold a static splash until the user presses a key. This also keeps the
+    # display idle (no RF from scans) while the panel settles after cold boot.
+    ui.splash()
+    _log("splash:ok")
+    input_task = asyncio.create_task(inputs.run())
+    while inputs.poll() is None:
+        await asyncio.sleep_ms(50)
+    _log("start:pressed")
+
     ui.render()
     _log("firstframe:ok")
 
     await asyncio.gather(
-        inputs.run(),
+        input_task,
         wifi_task(store, wlan),
         ble_task(store),
         render_task(ui, inputs),

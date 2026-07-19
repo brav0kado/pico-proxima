@@ -65,6 +65,19 @@ class UI:
             return self.store.sorted("ble")
         return []
 
+    def splash(self):
+        # Static boot screen held until a button starts the app. Doubles as a
+        # cold-boot display check: if this paints, the panel latched.
+        d = self.d
+        d.fill(BLACK)
+        d.rect(0, 0, config.LCD_W, config.LCD_H, CYAN)
+        d.fill_rect(0, 0, config.LCD_W, 22, BLUE)
+        d.text("PROXIMITY SCANNER", 48, 7, WHITE)
+        d.text("WiFi + BLE", 84, 50, GREEN)
+        d.text("press any key to start", 30, 90, YELLOW)
+        d.text("A=back  B=select", 62, config.LCD_H - 16, GREY)
+        d.show()
+
     def render(self):
         d = self.d
         d.fill(BLACK)
