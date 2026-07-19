@@ -56,15 +56,25 @@ class LCD(framebuf.FrameBuffer):
         self.spi.write(bytes([d]) if isinstance(d, int) else d)
         self.cs(1)
 
+    def _data_bytes(self, seq):
+        # Send each data byte in its own CS-framed transaction. This exactly
+        # mirrors Waveshare's reference driver -- batching the bytes into one
+        # SPI write works warm but is silently dropped by the panel at cold
+        # power-on (true unplug/replug), leaving a black screen.
+        for b in seq:
+            self._data(b)
+
     def _init_display(self):
-        self.rst(1); time.sleep_ms(10)
-        self.rst(0); time.sleep_ms(10)
-        self.rst(1); time.sleep_ms(50)
+        # Reset with no delays, matching Waveshare's proven sequence -- this is
+        # what survives a genuine cold boot.
+        self.rst(1)
+        self.rst(0)
+        self.rst(1)
 
         self._cmd(0x36); self._data(0x70)   # MADCTL: landscape
         self._cmd(0x3A); self._data(0x05)   # COLMOD: 16-bit/pixel
 
-        self._cmd(0xB2); self._data(bytes([0x0C, 0x0C, 0x00, 0x33, 0x33]))
+        self._cmd(0xB2); self._data_bytes((0x0C, 0x0C, 0x00, 0x33, 0x33))
         self._cmd(0xB7); self._data(0x35)
         self._cmd(0xBB); self._data(0x19)
         self._cmd(0xC0); self._data(0x2C)
@@ -72,23 +82,23 @@ class LCD(framebuf.FrameBuffer):
         self._cmd(0xC3); self._data(0x12)
         self._cmd(0xC4); self._data(0x20)
         self._cmd(0xC6); self._data(0x0F)
-        self._cmd(0xD0); self._data(bytes([0xA4, 0xA1]))
-        self._cmd(0xE0); self._data(bytes([0xD0, 0x04, 0x0D, 0x11, 0x13, 0x2B,
+        self._cmd(0xD0); self._data_bytes((0xA4, 0xA1))
+        self._cmd(0xE0); self._data_bytes((0xD0, 0x04, 0x0D, 0x11, 0x13, 0x2B,
                                            0x3F, 0x54, 0x4C, 0x18, 0x0D, 0x0B,
-                                           0x1F, 0x23]))
-        self._cmd(0xE1); self._data(bytes([0xD0, 0x04, 0x0C, 0x11, 0x13, 0x2C,
+                                           0x1F, 0x23))
+        self._cmd(0xE1); self._data_bytes((0xD0, 0x04, 0x0C, 0x11, 0x13, 0x2C,
                                            0x3F, 0x44, 0x51, 0x2F, 0x1F, 0x1F,
-                                           0x20, 0x23]))
+                                           0x20, 0x23))
         self._cmd(0x21)   # inversion on (required for this panel)
-        self._cmd(0x11); time.sleep_ms(120)  # sleep out
+        self._cmd(0x11)   # sleep out
         self._cmd(0x29)   # display on
 
     def show(self):
         # Window covers the visible 240x135 area (landscape offsets).
         self._cmd(0x2A)
-        self._data(bytes([0x00, 0x28, 0x01, 0x17]))   # cols 40..279
+        self._data_bytes((0x00, 0x28, 0x01, 0x17))   # cols 40..279
         self._cmd(0x2B)
-        self._data(bytes([0x00, 0x35, 0x00, 0xBB]))   # rows 53..187
+        self._data_bytes((0x00, 0x35, 0x00, 0xBB))   # rows 53..187
         self._cmd(0x2C)
         self.cs(1)
         self.dc(1)
