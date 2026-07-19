@@ -5,5 +5,8 @@
 __pycache__/
 *.pyc
 
+# Device runtime artifacts
+boot.log
+
 # OS
 .DS_Store

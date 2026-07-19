@@ -1,10 +1,15 @@
 # Entry point. Boots display, starts scanner + input + render tasks.
+# TEMP: instrumented -- WiFi brought up BEFORE display to test brownout theory.
 
 import uasyncio as asyncio
-from lib.lcd import LCD
-from inputs import Inputs
-from scanners import Store, wifi_task, ble_task
-from ui import UI
+
+
+def _log(msg):
+    try:
+        with open("boot.log", "a") as f:
+            f.write(msg + "\n")
+    except Exception:
+        pass
 
 
 async def render_task(ui, inputs):
@@ -17,19 +22,44 @@ async def render_task(ui, inputs):
 
 
 async def main():
+    _log("main:start")
+
+    # Bring WiFi up FIRST -- get the CYW43 power spike over with before the
+    # panel is configured, so it can't wipe the ST7789 registers.
+    import network
+    wlan = network.WLAN(network.STA_IF)
+    wlan.active(True)
+    _log("wlan:ok")
+    await asyncio.sleep_ms(300)
+
+    from lib.lcd import LCD
     display = LCD()
     display.backlight(True)
+    _log("lcd:ok")
 
+    from scanners import Store, wifi_task, ble_task
+    from inputs import Inputs
+    from ui import UI
     store = Store()
     inputs = Inputs()
     ui = UI(display, store)
+    ui.render()
+    _log("firstframe:ok")
 
     await asyncio.gather(
         inputs.run(),
-        wifi_task(store),
+        wifi_task(store, wlan),
         ble_task(store),
         render_task(ui, inputs),
     )
 
 
-asyncio.run(main())
+try:
+    open("boot.log", "w").close()   # truncate on each boot
+    _log("boot")
+    asyncio.run(main())
+except Exception as e:
+    import sys
+    with open("boot.log", "a") as f:
+        f.write("CRASH: %r\n" % (e,))
+        sys.print_exception(e, f)

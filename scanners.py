@@ -49,9 +49,10 @@ class Store:
         return sorted(table.values(), key=lambda d: d.rssi, reverse=True)
 
 
-async def wifi_task(store):
-    wlan = network.WLAN(network.STA_IF)
-    wlan.active(True)
+async def wifi_task(store, wlan=None):
+    if wlan is None:
+        wlan = network.WLAN(network.STA_IF)
+        wlan.active(True)
     while True:
         try:
             for net in wlan.scan():
