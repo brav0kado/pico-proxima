@@ -1,8 +1,0 @@
-Raspberry Pi Pico W
-# Waveshare 1.14 Inch Display (https://www.waveshare.com/pico-lcd-1.14.htm)
- - Driver: ST7789
- - Wiki: https://www.waveshare.com/wiki/Pico-LCD-1.14
-
-# idea
-- to make a proximity scanner for wifi and bluetooth
-- There is a joystick button on the display and 2 buttons, we can navigate with joystick and use button A for back and B for okay to manage menu's

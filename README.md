@@ -4,16 +4,17 @@ date: 2026-07-19
 tags: [micropython, pico-w, ble, wifi, waveshare, foxhunt]
 ---
 
-# PicoProxima
+**Note: I was playing around with claude code functionality using `mpremote` to see how well it performs, I ended up vibe-coding this entire project. Turned out pretty cool.**
+# PicoProxima (vibe-coded)
 
 A handheld WiFi + BLE proximity locator on a Raspberry Pi Pico W with a
 Waveshare Pico-LCD-1.14 (ST7789, 240×135). Scan nearby WiFi access points or
 BLE advertisers, focus one, then walk it down with a live signal meter that
-climbs as you approach — a simple foxhunt / direction-finding tool.
+climbs as you approach, a simple foxhunt / direction-finding tool.
 
 > [!warning] Scope
 > MicroPython on the Pico W has **no WiFi monitor/promiscuous mode**. You see
-> access points only — not client devices or probe requests. BLE sees only
+> access points only, not client devices or probe requests. BLE sees only
 > devices that are actively advertising. This is a scanner/locator, not a
 > sniffer.
 
