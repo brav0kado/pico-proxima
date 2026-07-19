@@ -1,10 +1,12 @@
-# Entry point. Boots display, starts scanner + input + render tasks.
-# TEMP: instrumented -- WiFi brought up BEFORE display to test brownout theory.
+# Minimal display-only entry point. Restart baseline on the locked driver.
+# No WiFi, no asyncio, no buttons yet. Holds a splash forever; breadcrumbs to
+# boot.log (USB detaches on a power-cycle, so file + screen are the signals).
+import time
+import config
+from lib.lcd import LCD, RED, GREEN, BLUE, WHITE, BLACK, CYAN, YELLOW
 
-import uasyncio as asyncio
 
-
-def _log(msg):
+def log(msg):
     try:
         with open("boot.log", "a") as f:
             f.write(msg + "\n")
@@ -12,64 +14,35 @@ def _log(msg):
         pass
 
 
-async def render_task(ui, inputs):
-    while True:
-        b = inputs.poll()
-        if b:
-            ui.on_button(b)
-        ui.render()
-        await asyncio.sleep_ms(80)
-
-
-async def main():
-    _log("main:start")
-
-    # Bring WiFi up FIRST -- get the CYW43 power spike over with before the
-    # panel is configured, so it can't wipe the ST7789 registers.
-    import network
-    wlan = network.WLAN(network.STA_IF)
-    wlan.active(True)
-    _log("wlan:ok")
-    await asyncio.sleep_ms(300)
-
-    from lib.lcd import LCD
-    display = LCD()
-    display.backlight(True)
-    _log("lcd:ok")
-
-    from scanners import Store, wifi_task, ble_task
-    from inputs import Inputs
-    from ui import UI
-    store = Store()
-    inputs = Inputs()
-    ui = UI(display, store)
-
-    # Hold a static splash until the user presses a key. This also keeps the
-    # display idle (no RF from scans) while the panel settles after cold boot.
-    ui.splash()
-    _log("splash:ok")
-    input_task = asyncio.create_task(inputs.run())
-    while inputs.poll() is None:
-        await asyncio.sleep_ms(50)
-    _log("start:pressed")
-
-    ui.render()
-    _log("firstframe:ok")
-
-    await asyncio.gather(
-        input_task,
-        wifi_task(store, wlan),
-        ble_task(store),
-        render_task(ui, inputs),
-    )
-
+open("boot.log", "w").close()
+log("boot")
 
 try:
-    open("boot.log", "w").close()   # truncate on each boot
-    _log("boot")
-    asyncio.run(main())
+    d = LCD()
+    d.backlight(True)
+    log("lcd:ok")
+
+    for name, col in (("red", RED), ("green", GREEN), ("blue", BLUE)):
+        d.fill(col)
+        d.show()
+        log("fill:" + name)
+        time.sleep(1)
+
+    n = 0
+    while True:
+        d.fill(BLACK)
+        d.rect(0, 0, config.LCD_W, config.LCD_H, CYAN)
+        d.fill_rect(0, 0, config.LCD_W, 22, BLUE)
+        d.text("DISPLAY OK", 72, 7, WHITE)
+        d.text("cold boot latched", 52, 55, YELLOW)
+        d.text("frame %d" % n, 84, 95, GREEN)
+        d.show()
+        if n == 0:
+            log("splash:ok")
+        n += 1
+        time.sleep(1)
 except Exception as e:
     import sys
     with open("boot.log", "a") as f:
-        f.write("CRASH: %r\n" % (e,))
+        f.write("CRASH %r\n" % (e,))
         sys.print_exception(e, f)
